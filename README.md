@@ -3,9 +3,6 @@
 
 Dashboard monitoring deteksi kecurangan sopir truk BBM Pertamina berbasis sensor IoT.
 
-### 🔗 Live Demo
-> Deploy ke GitHub Pages untuk mendapatkan link publik.
-
 ---
 
 ### 📋 Fitur

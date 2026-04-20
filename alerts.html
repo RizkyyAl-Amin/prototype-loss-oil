@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riwayat Alert | FOL Fraud Detection</title>
+<link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidebar-logo"><div class="logo-icon">P</div><div class="logo-text"><div class="app-name">FOL Fraud Detection</div><div class="company">PHR – Pertamina Hulu Riau</div></div></div>
+  <nav class="sidebar-nav">
+    <div class="nav-label">Monitoring</div>
+    <a class="nav-item" data-page="dashboard" href="index.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item" data-page="monitoring" href="monitoring.html"><span class="nav-icon">🚛</span> Armada &amp; Tangki</a>
+    <a class="nav-item" data-page="alerts"     href="alerts.html"><span class="nav-icon">🚨</span> Riwayat Alert <span class="nav-badge" id="sb-alert-count">0</span></a>
+    <a class="nav-item" data-page="calibration" href="calibration.html"><span class="nav-icon">⚗️</span> Kalibrasi</a>
+    <div class="nav-label" style="margin-top:10px">Simulasi</div>
+    <a class="nav-item" href="#" onclick="simulateData();return false"><span class="nav-icon">⚡</span> Kirim Data IoT</a>
+    <a class="nav-item" href="#" onclick="showRoleModal();return false"><span class="nav-icon">👤</span> Ganti Role</a>
+  </nav>
+  <div class="sidebar-footer"><div class="ver"><span>FOL v1.0</span><span>Prototipe</span></div><div class="role-badge role-badge-el role-admin" style="margin-top:8px">👑 Administrator</div></div>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-title"><h1>Riwayat Alert Kecurangan</h1><p>Semua kejadian penurunan tekanan mencurigakan</p></div>
+    <div class="topbar-actions">
+      <span class="clock" id="clock">--:--:--</span>
+      <button class="btn-theme" id="btn-theme">🌙</button>
+      <button class="btn-sim" id="btn-sim" onclick="simulateData()">▶ Simulasi Data IoT</button>
+    </div>
+  </header>
+  <div class="page-content">
+    <div class="stats-grid" style="margin-bottom:20px">
+      <div class="stat-card red"><div class="stat-icon">🚨</div><div class="stat-label">Total Alert</div><div class="stat-value" id="sc-total">–</div></div>
+      <div class="stat-card orange"><div class="stat-icon">🔴</div><div class="stat-label">Belum Diproses</div><div class="stat-value" id="sc-baru">–</div></div>
+      <div class="stat-card blue"><div class="stat-icon">🔧</div><div class="stat-label">Diproses</div><div class="stat-value" id="sc-diproses">–</div></div>
+      <div class="stat-card green"><div class="stat-icon">✅</div><div class="stat-label">Selesai</div><div class="stat-value" id="sc-selesai">–</div></div>
+      <div class="stat-card orange"><div class="stat-icon">⛽</div><div class="stat-label">Total Vol. Hilang</div><div class="stat-value" id="sc-vol" style="font-size:26px">–</div><div class="stat-sub">Estimasi liter</div></div>
+    </div>
+    <div class="card">
+      <div class="table-toolbar">
+        <span style="font-size:14px;font-weight:800;color:var(--text-1)">📋 Daftar Alert Kecurangan</span>
+        <select class="filter-select" id="f-status" onchange="renderAlerts()"><option value="">Semua Status</option><option value="baru">Baru</option><option value="diproses">Diproses</option><option value="selesai">Selesai</option></select>
+        <select class="filter-select" id="f-fuel" onchange="renderAlerts()"><option value="">Semua BBM</option><option value="pertalite">Pertalite</option><option value="solar">Solar</option><option value="pertamax">Pertamax</option><option value="dexlite">Dexlite</option></select>
+        <button class="btn btn-primary btn-sm" onclick="renderAlerts()">🔄 Refresh</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead><tr>
+            <th>#</th><th>Waktu</th><th>Sopir</th><th>Kendaraan</th><th>Jenis BBM</th>
+            <th>PSI Sebelum</th><th>PSI Sesudah</th><th>Selisih</th><th>Est. Volume</th><th>Status</th><th>Aksi</th>
+          </tr></thead>
+          <tbody id="alerts-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="a-pagination"></div>
+    </div>
+  </div>
+</div>
+</div>
+<div id="toast-container"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+setActiveNav('alerts');
+let aPage=1;
+function renderSummary(){
+  const all=AppState.getAlerts();
+  document.getElementById('sc-total').textContent=all.data.length;
+  document.getElementById('sc-baru').textContent=AppState.alerts.filter(a=>a.status==='baru').length;
+  document.getElementById('sc-diproses').textContent=AppState.alerts.filter(a=>a.status==='diproses').length;
+  document.getElementById('sc-selesai').textContent=AppState.alerts.filter(a=>a.status==='selesai').length;
+  document.getElementById('sc-vol').textContent=AppState.alerts.reduce((s,a)=>s+a.volume,0).toFixed(1);
+  document.getElementById('sb-alert-count').textContent=AppState.alerts.length;
+}
+function renderAlerts(){
+  const sf=document.getElementById('f-status').value;
+  const ff=document.getElementById('f-fuel').value;
+  let list=AppState.alerts;
+  if(sf) list=list.filter(a=>a.status===sf);
+  if(ff) list=list.filter(a=>a.fuelType===ff);
+  const total=list.length,pages=Math.ceil(total/15)||1;
+  const data=list.slice((aPage-1)*15,aPage*15);
+  const tbody=document.getElementById('alerts-tbody');
+  tbody.innerHTML=data.length?data.map(a=>`<tr>
+    <td style="color:var(--text-3);font-weight:700">#${a.id}</td>
+    <td style="font-size:12px;white-space:nowrap">${new Date(a.time).toLocaleString('id-ID')}</td>
+    <td style="font-weight:700;color:var(--text-1);font-size:14px">${a.driver}</td>
+    <td><span class="truck-number">${a.number}</span></td>
+    <td>${fuelBadge(a.fuelType)}</td>
+    <td style="color:var(--text-2);font-size:14px">${a.psiBefore.toFixed(2)}</td>
+    <td style="color:var(--danger);font-weight:800;font-size:14px">${a.psiAfter.toFixed(2)}</td>
+    <td><span style="color:var(--danger);font-weight:900;font-size:15px">▼${a.psiDrop.toFixed(2)}</span></td>
+    <td><span style="color:var(--accent);font-weight:900;font-size:15px">${a.volume.toFixed(1)}</span><span style="color:var(--text-3);font-size:12px"> L</span></td>
+    <td>${alertStatusBadge(a.status)}</td>
+    <td style="white-space:nowrap">
+      ${a.status==='baru'?`<button class="btn btn-warning btn-sm" onclick="ack(${a.id},'diproses')">Proses</button>`:''}
+      ${a.status==='diproses'?`<button class="btn btn-success btn-sm" onclick="ack(${a.id},'selesai')">✔ Selesai</button>`:''}
+      ${a.status==='selesai'?'<span style="color:var(--text-4);font-size:12px">—</span>':''}
+    </td>
+  </tr>`).join(''):'<tr><td colspan="11" style="text-align:center;color:var(--text-3);padding:28px;font-size:14px">Tidak ada alert</td></tr>';
+  // Pagination
+  const pag=document.getElementById('a-pagination'); pag.innerHTML='';
+  for(let i=1;i<=pages;i++){const b=document.createElement('button');b.className='page-btn'+(i===aPage?' active':'');b.textContent=i;b.onclick=()=>{aPage=i;renderAlerts();};pag.appendChild(b);}
+}
+function ack(id,action){
+  AppState.acknowledgeAlert(id,action);
+  showToast(action==='selesai'?'Alert selesai ✅':'Alert diproses','success');
+  renderAlerts();renderSummary();
+}
+AppState.subscribe(()=>{renderSummary();renderAlerts();});
+renderSummary();renderAlerts();
+setInterval(()=>AppState.simulate(),5000);
+</script>
+</body>
+</html>

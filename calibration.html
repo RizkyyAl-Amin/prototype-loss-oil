@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalibrasi | FOL Fraud Detection</title>
+<link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidebar-logo"><div class="logo-icon">P</div><div class="logo-text"><div class="app-name">FOL Fraud Detection</div><div class="company">PHR – Pertamina Hulu Riau</div></div></div>
+  <nav class="sidebar-nav">
+    <div class="nav-label">Monitoring</div>
+    <a class="nav-item" data-page="dashboard" href="index.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item" data-page="monitoring" href="monitoring.html"><span class="nav-icon">🚛</span> Armada &amp; Tangki</a>
+    <a class="nav-item" data-page="alerts"     href="alerts.html"><span class="nav-icon">🚨</span> Riwayat Alert <span class="nav-badge" id="sb-alert-count">0</span></a>
+    <a class="nav-item" data-page="calibration" href="calibration.html"><span class="nav-icon">⚗️</span> Kalibrasi</a>
+    <div class="nav-label" style="margin-top:10px">Simulasi</div>
+    <a class="nav-item" href="#" onclick="simulateData();return false"><span class="nav-icon">⚡</span> Kirim Data IoT</a>
+    <a class="nav-item" href="#" onclick="showRoleModal();return false"><span class="nav-icon">👤</span> Ganti Role</a>
+  </nav>
+  <div class="sidebar-footer"><div class="ver"><span>FOL v1.0</span><span>Prototipe</span></div><div class="role-badge role-badge-el role-admin" style="margin-top:8px">👑 Administrator</div></div>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-title"><h1>Kalibrasi Sensor</h1><p>Atur faktor koreksi pengukuran tekanan per kompartemen</p></div>
+    <div class="topbar-actions">
+      <span class="clock" id="clock">--:--:--</span>
+      <button class="btn-theme" id="btn-theme">🌙</button>
+    </div>
+  </header>
+  <div class="page-content">
+    <div style="display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start">
+      <!-- Truck Selector -->
+      <div class="card">
+        <div class="card-header"><span style="font-size:18px">🚛</span><span class="card-title">Pilih Armada</span></div>
+        <div style="padding:12px;max-height:520px;overflow-y:auto" id="truck-list-cal"></div>
+      </div>
+      <!-- Calibration Form -->
+      <div>
+        <div class="card" id="calib-form-card">
+          <div class="card-header"><span style="font-size:18px">⚗️</span><span class="card-title" id="calib-truck-title">Pilih armada terlebih dahulu</span></div>
+          <div class="card-body" id="calib-form-body">
+            <p style="color:var(--text-3);font-size:14px">Pilih armada dari daftar di kiri untuk mulai kalibrasi.</p>
+          </div>
+        </div>
+        <!-- Info -->
+        <div class="card" style="margin-top:16px">
+          <div class="card-header"><span style="font-size:18px">ℹ️</span><span class="card-title">Panduan Kalibrasi</span></div>
+          <div class="card-body" style="font-size:14px;color:var(--text-2);line-height:1.8">
+            <p><strong style="color:var(--text-1)">Faktor Kalibrasi</strong> adalah pengali yang diterapkan ke pembacaan sensor mentah dari alat IoT.</p>
+            <ul style="margin:12px 0 12px 20px;color:var(--text-3)">
+              <li>Nilai <strong style="color:var(--success)">1.000</strong> = tidak ada koreksi (default)</li>
+              <li>Nilai <strong style="color:var(--blue)">&lt; 1.000</strong> = koreksi ke bawah (sensor terlalu tinggi)</li>
+              <li>Nilai <strong style="color:var(--accent)">&gt; 1.000</strong> = koreksi ke atas (sensor terlalu rendah)</li>
+              <li>Rentang yang direkomendasikan: <strong style="color:var(--text-1)">0.900 – 1.100</strong></li>
+            </ul>
+            <p style="color:var(--text-3)">Rumus: <code style="background:rgba(255,255,255,.08);padding:2px 8px;border-radius:4px">PSI_terkoreksi = PSI_mentah × faktor</code></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div id="toast-container"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+setActiveNav('calibration');
+let selectedTruck=null;
+
+function renderTruckList(){
+  document.getElementById('sb-alert-count').textContent=AppState.alerts.length;
+  const el=document.getElementById('truck-list-cal');
+  el.innerHTML=AppState.trucks.map(t=>`
+    <div onclick="selectTruck('${t.id}')" style="padding:10px 12px;border-radius:8px;cursor:pointer;margin-bottom:4px;border:1px solid ${selectedTruck===t.id?'var(--primary)':'var(--border)'};background:${selectedTruck===t.id?'rgba(232,19,27,.08)':'transparent'};transition:.2s">
+      <div style="font-size:13px;font-weight:700;color:var(--text-1)">${t.driver}</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:2px"><span class="truck-number">${t.number}</span> · ${t.id}</div>
+      <div style="font-size:11px;color:var(--text-4);margin-top:2px">${t.unit}</div>
+    </div>`).join('');
+}
+
+function selectTruck(id){
+  selectedTruck=id;
+  renderTruckList();
+  renderCalibForm();
+}
+
+function renderCalibForm(){
+  const truck=AppState.trucks.find(t=>t.id===selectedTruck);
+  if(!truck) return;
+  document.getElementById('calib-truck-title').textContent=`Kalibrasi: ${truck.driver} – ${truck.number}`;
+  document.getElementById('calib-form-body').innerHTML=`
+    <div style="margin-bottom:18px">
+      <div class="truck-visual-wrap" style="padding:0 0 14px"><div>${truckTankHTML(truck)}</div></div>
+    </div>
+    <div style="display:grid;gap:14px">
+      ${truck.compartments.map((c,i)=>{
+        const f=AppState.FUEL_TYPES[c.type];
+        return `<div class="calib-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <span class="fuel-badge fuel-${c.type}" style="font-size:13px">${f?.name} (${c.id})</span>
+            <span class="${psiCls(c.psi)}" style="font-size:18px;font-weight:900">${c.psi.toFixed(2)} PSI</span>
+          </div>
+          <div class="calib-grid">
+            <div>
+              <div class="input-label">PSI Referensi (Aktual)</div>
+              <input class="calib-input" type="number" step="0.01" id="ref-${c.id}" placeholder="mis. 30.00" value="${c.psi.toFixed(2)}">
+            </div>
+            <div>
+              <div class="input-label">Faktor Kalibrasi Saat Ini</div>
+              <input class="calib-input" type="number" step="0.001" id="fac-${c.id}" placeholder="1.000" value="${c.calibFactor.toFixed(3)}">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn btn-primary btn-sm" onclick="applyCalib('${truck.id}','${c.id}')">💾 Simpan Kalibrasi</button>
+            <button class="btn btn-sm" style="background:rgba(255,255,255,.07);border:1px solid var(--border);color:var(--text-2)" onclick="autoCalib('${truck.id}','${c.id}',${c.psi})">🔧 Auto-Hitung</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function autoCalib(truckId,compId,currentPsi){
+  const refEl=document.getElementById(`ref-${compId}`);
+  const facEl=document.getElementById(`fac-${compId}`);
+  if(!refEl||!facEl) return;
+  const ref=parseFloat(refEl.value);
+  if(!ref||ref<=0){showToast('Masukkan PSI referensi yang valid','error');return;}
+  const newFactor=(ref/currentPsi).toFixed(3);
+  facEl.value=newFactor;
+  showToast(`Faktor auto: ${newFactor} (${currentPsi.toFixed(2)} PSI → ${ref} PSI)`,'info');
+}
+
+function applyCalib(truckId,compId){
+  const facEl=document.getElementById(`fac-${compId}`);
+  if(!facEl) return;
+  const fac=parseFloat(facEl.value);
+  if(!fac||fac<=0||fac<0.5||fac>2){showToast('Faktor harus antara 0.500 – 2.000','error');return;}
+  AppState.calibrateComp(truckId,compId,fac);
+  showToast(`Kalibrasi ${compId} disimpan: ×${fac.toFixed(3)}`,'success');
+  renderCalibForm();
+}
+
+AppState.subscribe(renderTruckList);
+renderTruckList();
+</script>
+</body>
+</html>

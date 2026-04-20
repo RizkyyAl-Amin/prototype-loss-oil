@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard | FOL Fraud Detection – PHR Pertamina</title>
+<link rel="stylesheet" href="assets/css/main.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">P</div>
+    <div class="logo-text"><div class="app-name">FOL Fraud Detection</div><div class="company">PHR – Pertamina Hulu Riau</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-label">Monitoring</div>
+    <a class="nav-item" data-page="dashboard" href="index.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item" data-page="monitoring" href="monitoring.html"><span class="nav-icon">🚛</span> Armada &amp; Tangki</a>
+    <a class="nav-item" data-page="alerts"     href="alerts.html"><span class="nav-icon">🚨</span> Riwayat Alert <span class="nav-badge" id="sb-alert-count">0</span></a>
+    <a class="nav-item" data-page="calibration" href="calibration.html"><span class="nav-icon">⚗️</span> Kalibrasi</a>
+    <div class="nav-label" style="margin-top:10px">Simulasi</div>
+    <a class="nav-item" href="#" onclick="simulateData();return false"><span class="nav-icon">⚡</span> Kirim Data IoT</a>
+    <a class="nav-item" href="#" onclick="showRoleModal();return false"><span class="nav-icon">👤</span> Ganti Role</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="ver"><span>FOL v1.0</span><span>Prototipe</span></div>
+    <div class="role-badge role-badge-el role-admin" style="margin-top:8px">👑 Administrator</div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-title"><h1>Dashboard Utama</h1><p>Monitor deteksi kecurangan BBM – Real-time</p></div>
+    <div class="topbar-actions">
+      <div class="badge-live"><div class="live-dot"></div>LIVE</div>
+      <span class="clock" id="clock">--:--:--</span>
+      <button class="btn-theme" id="btn-theme" title="Ganti tema">🌙</button>
+      <button class="btn-sim" id="btn-sim" onclick="simulateData()">▶ Simulasi Data IoT</button>
+    </div>
+  </header>
+
+  <div class="page-content">
+    <!-- STATS -->
+    <div class="stats-grid">
+      <div class="stat-card blue"><div class="stat-icon">🚛</div><div class="stat-label">Total Armada</div><div class="stat-value" id="st-total">–</div><div class="stat-sub">Unit terdaftar</div></div>
+      <div class="stat-card red"><div class="stat-icon">🚨</div><div class="stat-label">Alert Hari Ini</div><div class="stat-value" id="st-alert-today">–</div><div class="stat-sub">Kecurangan terdeteksi</div></div>
+      <div class="stat-card orange"><div class="stat-icon">⛽</div><div class="stat-label">Vol. Hilang Hari Ini</div><div class="stat-value" id="st-vol">–</div><div class="stat-sub">Estimasi liter</div></div>
+      <div class="stat-card green"><div class="stat-icon">✅</div><div class="stat-label">Armada Normal</div><div class="stat-value" id="st-normal">–</div><div class="stat-sub">Berjalan normal</div></div>
+      <div class="stat-card red"><div class="stat-icon">⚠️</div><div class="stat-label">Armada Bermasalah</div><div class="stat-value" id="st-alert-trucks">–</div><div class="stat-sub">Perlu tindakan</div></div>
+    </div>
+
+    <!-- FUEL DISTRIBUTION -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header"><span style="font-size:18px">⛽</span><span class="card-title">Distribusi BBM – Semua Kompartemen</span></div>
+      <div class="card-body" id="fuel-dist-body" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:20px"></div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="dash-grid">
+      <!-- Truck Tank Preview -->
+      <div class="card">
+        <div class="card-header">
+          <span style="font-size:18px">🚛</span>
+          <span class="card-title">Status Armada – Tangki Visual</span>
+          <select class="filter-select" id="dash-page-sel" onchange="renderDashTrucks()" style="margin-left:auto">
+            <option value="1">Halaman 1</option><option value="2">Halaman 2</option>
+          </select>
+        </div>
+        <div id="dash-trucks-wrap" style="padding:8px 0"></div>
+        <div class="pagination" id="dash-pagination"></div>
+      </div>
+      <!-- Recent Alerts -->
+      <div class="card">
+        <div class="card-header"><span style="font-size:18px">🚨</span><span class="card-title">Alert Terbaru</span><a href="alerts.html" style="font-size:12px;color:var(--primary);text-decoration:none;white-space:nowrap">Lihat semua →</a></div>
+        <div id="recent-alerts-list" style="padding:8px 16px;max-height:420px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="dash-grid-b">
+      <div class="card">
+        <div class="card-header"><span style="font-size:18px">📈</span><span class="card-title">Tekanan PSI – Armada Pilihan</span>
+          <select class="filter-select" id="chart-truck-sel" onchange="renderPSIChart()">
+            <option value="">Pilih armada...</option>
+          </select>
+        </div>
+        <div class="card-body"><div class="chart-wrap"><canvas id="psiChart"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span style="font-size:18px">📊</span><span class="card-title">Status Alert</span></div>
+        <div class="card-body" style="display:flex;align-items:center;gap:20px">
+          <div style="width:170px;height:170px;flex-shrink:0"><canvas id="alertDonut"></canvas></div>
+          <div id="donut-legend" style="flex:1;font-size:14px;display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div id="toast-container"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+setActiveNav('dashboard');
+let psiChart=null,alertDonut=null,dashPage=1;
+
+function renderAll(){
+  const stats=AppState.getStats();
+  document.getElementById('sb-alert-count').textContent=stats.totalAlerts;
+  animateNumber(document.getElementById('st-total'),stats.totalTrucks,500);
+  animateNumber(document.getElementById('st-alert-today'),stats.alertToday,500);
+  animateNumber(document.getElementById('st-vol'),stats.volHilang,500,1);
+  animateNumber(document.getElementById('st-normal'),stats.normalTrucks,500);
+  animateNumber(document.getElementById('st-alert-trucks'),stats.alertTrucks,500);
+  renderFuelDist(stats.byFuel);
+  renderDashTrucks();
+  renderRecentAlerts();
+  renderPSIChart();
+  renderDonut();
+  populateTruckSel();
+}
+
+function renderFuelDist(byFuel){
+  const el=document.getElementById('fuel-dist-body');
+  el.innerHTML=Object.entries(byFuel).map(([k,v])=>{
+    const f=AppState.FUEL_TYPES[k];
+    const max=Object.values(byFuel).reduce((a,b)=>Math.max(a,b),1);
+    const pct=(v/max*100).toFixed(1);
+    return `<div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <span class="fuel-badge fuel-${k}">${f.name}</span>
+        <strong style="font-size:15px;color:var(--text-1)">${(v/1000).toFixed(0)}k L</strong>
+      </div>
+      <div class="dist-bar"><div class="dist-fill" style="width:${pct}%;background:${f.bg}">${pct}%</div></div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:2px">Total stok aktif</div>
+    </div>`;
+  }).join('');
+}
+
+function renderDashTrucks(){
+  dashPage=parseInt(document.getElementById('dash-page-sel')?.value||1);
+  const {data,total,pages}=AppState.getFilteredTrucks(dashPage,4);
+  const wrap=document.getElementById('dash-trucks-wrap');
+  wrap.innerHTML=data.map(t=>`
+    <div class="truck-visual-wrap" style="border-bottom:1px solid var(--border)">
+      ${truckTankHTML(t)}
+    </div>`).join('');
+  const pag=document.getElementById('dash-pagination');
+  const sel=document.getElementById('dash-page-sel');
+  if(sel){sel.innerHTML='';for(let i=1;i<=pages;i++) sel.innerHTML+=`<option value="${i}"${i===dashPage?' selected':''}>Halaman ${i}</option>`;}
+  pag.innerHTML='';
+  for(let i=1;i<=Math.min(pages,8);i++){
+    const b=document.createElement('button');b.className='page-btn'+(i===dashPage?' active':'');b.textContent=i;
+    b.onclick=()=>{dashPage=i;if(sel)sel.value=i;renderDashTrucks();};pag.appendChild(b);
+  }
+}
+
+function renderRecentAlerts(){
+  const {data}=AppState.getAlerts(null,1,6);
+  const el=document.getElementById('recent-alerts-list');
+  el.innerHTML=data.length?data.map(a=>`
+    <div class="alert-item">
+      <div class="alert-icon-wrap">⚠️</div>
+      <div class="alert-info">
+        <div class="alert-name">${a.driver} – <span class="truck-number">${a.number}</span></div>
+        <div class="alert-desc">${fuelBadge(a.fuelType)} ${a.desc}</div>
+      </div>
+      <div class="alert-meta"><div class="alert-vol">~${a.volume}L</div><div class="alert-time">${relTime(a.time)}</div></div>
+    </div>`).join(''):'<p style="color:var(--text-3);font-size:13px;padding:8px 0">Belum ada alert</p>';
+}
+
+function populateTruckSel(){
+  const sel=document.getElementById('chart-truck-sel'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Pilih armada...</option>'+AppState.trucks.slice(0,10).map(t=>`<option value="${t.id}"${t.id===cur?' selected':''}>${t.id} – ${t.driver}</option>`).join('');
+}
+
+function renderPSIChart(){
+  const sel=document.getElementById('chart-truck-sel');
+  const truckId=sel?.value;
+  const truck=truckId?AppState.trucks.find(t=>t.id===truckId):null;
+  if(!truck){if(psiChart){psiChart.data.datasets=[];psiChart.update();}return;}
+  const datasets=truck.compartments.map((c,i)=>{
+    const f=AppState.FUEL_TYPES[c.type];
+    return {label:f?.name||c.type,data:c.psiReadings.map(r=>r.psi),borderColor:f?.color||'#888',backgroundColor:(f?.color||'#888')+'18',borderWidth:2,tension:.4,pointRadius:1.5,fill:true};
+  });
+  const labels=truck.compartments[0].psiReadings.map((r,i)=>i%5===0?r.time.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
+  if(!psiChart){
+    const opts=chartOpts();
+    opts.plugins.legend={display:true,labels:{color:'#e2e8f0',font:{size:12,weight:'600'},boxWidth:10,padding:12}};
+    opts.scales.y.title={display:true,text:'Tekanan (PSI)',color:'#94a3b8',font:{size:11}};
+    psiChart=new Chart(document.getElementById('psiChart').getContext('2d'),{type:'line',data:{labels,datasets},options:opts});
+  } else {psiChart.data.labels=labels;psiChart.data.datasets=datasets;psiChart.update('none');}
+}
+
+function renderDonut(){
+  const {data}=AppState.getAlerts();
+  const baru=data.filter(a=>a.status==='baru').length;
+  const diproses=data.filter(a=>a.status==='diproses').length;
+  const selesai=data.filter(a=>a.status==='selesai').length;
+  const legHTML=([['#ef4444','Baru',baru],['#f59e0b','Diproses',diproses],['#10b981','Selesai',selesai]]).map(([c,l,v])=>`<div style="display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:50%;background:${c};display:inline-block;flex-shrink:0"></span><span style="color:var(--text-2);font-weight:600">${l}</span><strong style="color:var(--text-1);margin-left:auto;font-size:16px">${v}</strong></div>`).join('');
+  if(!alertDonut){
+    alertDonut=new Chart(document.getElementById('alertDonut').getContext('2d'),{type:'doughnut',data:{labels:['Baru','Diproses','Selesai'],datasets:[{data:[baru,diproses,selesai],backgroundColor:['#ef4444','#f59e0b','#10b981'],borderColor:'rgba(0,0,0,0)',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(5,11,26,.97)',borderColor:'rgba(255,255,255,.12)',borderWidth:1,bodyColor:'#f8fafc',padding:12,cornerRadius:8}}}});
+  } else {alertDonut.data.datasets[0].data=[baru,diproses,selesai];alertDonut.update();}
+  document.getElementById('donut-legend').innerHTML=legHTML;
+}
+
+AppState.subscribe(renderAll);
+renderAll();
+setInterval(()=>AppState.simulate(),5000);
+</script>
+</body>
+</html>

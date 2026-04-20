@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detail Armada | FOL Fraud Detection</title>
+<link rel="stylesheet" href="assets/css/main.css">
+<link rel="stylesheet" href="assets/css/detail-modal.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="sidebar-logo"><div class="logo-icon">P</div><div class="logo-text"><div class="app-name">FOL Fraud Detection</div><div class="company">PHR – Pertamina Hulu Riau</div></div></div>
+  <nav class="sidebar-nav">
+    <div class="nav-label">Monitoring</div>
+    <a class="nav-item" data-page="dashboard" href="index.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item" data-page="monitoring" href="monitoring.html"><span class="nav-icon">🚛</span> Armada &amp; Tangki</a>
+    <a class="nav-item" data-page="alerts"     href="alerts.html"><span class="nav-icon">🚨</span> Riwayat Alert <span class="nav-badge" id="sb-alert-count">0</span></a>
+    <a class="nav-item" data-page="calibration" href="calibration.html"><span class="nav-icon">⚗️</span> Kalibrasi</a>
+    <div class="nav-label" style="margin-top:10px">Simulasi</div>
+    <a class="nav-item" href="#" onclick="simulateData();return false"><span class="nav-icon">⚡</span> Kirim Data IoT</a>
+    <a class="nav-item" href="#" onclick="showRoleModal();return false"><span class="nav-icon">👤</span> Ganti Role</a>
+  </nav>
+  <div class="sidebar-footer"><div class="ver"><span>FOL v1.0</span><span>Prototipe</span></div><div class="role-badge role-badge-el role-admin" style="margin-top:8px">👑 Administrator</div></div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1 id="detail-title">Detail Armada</h1>
+      <p id="detail-subtitle">Informasi lengkap armada dan kompartemen</p>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" style="background:var(--bg-card2);border:1px solid var(--border);color:var(--text-2)" onclick="goBackToMonitoring()">Kembali</button>
+      <span class="clock" id="clock">--:--:--</span>
+      <button class="btn-theme" id="btn-theme">Theme</button>
+      <button class="btn-sim" id="btn-sim" onclick="simulateData()">Simulasi Data IoT</button>
+    </div>
+  </header>
+
+  <div class="page-content">
+    <div id="detail-page"></div>
+  </div>
+</div>
+</div>
+<div id="toast-container"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+setActiveNav('monitoring');
+const APP_STATE_STORAGE_KEY='fol_app_state_v1';
+const detailCharts={};
+let detailTruckId='';
+
+function persistAppState(){
+  sessionStorage.setItem(APP_STATE_STORAGE_KEY, JSON.stringify({
+    trucks: AppState.trucks,
+    alerts: AppState.alerts,
+    nextAlertId: AppState.nextAlertId,
+    role: AppState.role,
+    filterUnit: AppState.filterUnit,
+    filterStatus: AppState.filterStatus,
+    searchQ: AppState.searchQ,
+    calibrations: AppState.calibrations,
+  }));
+}
+
+function restoreAppState(){
+  const raw=sessionStorage.getItem(APP_STATE_STORAGE_KEY);
+  if(!raw) return;
+  try{
+    const saved=JSON.parse(raw);
+    if(Array.isArray(saved.trucks)) AppState.trucks=saved.trucks;
+    if(Array.isArray(saved.alerts)) AppState.alerts=saved.alerts;
+    if(Number.isInteger(saved.nextAlertId)) AppState.nextAlertId=saved.nextAlertId;
+    if(typeof saved.role==='string') AppState.role=saved.role;
+    if(typeof saved.filterUnit==='string') AppState.filterUnit=saved.filterUnit;
+    if(typeof saved.filterStatus==='string') AppState.filterStatus=saved.filterStatus;
+    if(typeof saved.searchQ==='string') AppState.searchQ=saved.searchQ;
+    if(saved.calibrations && typeof saved.calibrations==='object') AppState.calibrations=saved.calibrations;
+  }catch(e){
+    sessionStorage.removeItem(APP_STATE_STORAGE_KEY);
+  }
+}
+
+function goBackToMonitoring(){
+  persistAppState();
+  window.location.href='monitoring.html';
+}
+
+function getTruckIdFromQuery(){
+  const params=new URLSearchParams(window.location.search);
+  return params.get('truck') || '';
+}
+
+function formatReadingLabel(reading,index){
+  if(index % 5 !== 0) return '';
+  return new Date(reading.time).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+}
+
+function destroyCharts(){
+  Object.values(detailCharts).forEach(chart=>chart.destroy());
+  Object.keys(detailCharts).forEach(key=>delete detailCharts[key]);
+}
+
+function renderTruckDetail(){
+  const truck=AppState.trucks.find(t=>t.id===detailTruckId);
+  const wrap=document.getElementById('detail-page');
+  document.getElementById('sb-alert-count').textContent=AppState.alerts.length;
+
+  if(!truck){
+    document.getElementById('detail-title').textContent='Detail Armada';
+    document.getElementById('detail-subtitle').textContent='Armada tidak ditemukan';
+    wrap.innerHTML=`<div class="card"><div class="card-body"><p style="color:var(--text-3)">Armada tidak ditemukan.</p><button class="btn btn-primary" onclick="goBackToMonitoring()">Kembali ke monitoring</button></div></div>`;
+    destroyCharts();
+    return;
+  }
+
+  const alerts=AppState.alerts.filter(a=>a.truckId===detailTruckId);
+  const totalVol=alerts.reduce((sum,alert)=>sum+alert.volume,0);
+
+  document.title=`${truck.driver} | Detail Armada`;
+  document.getElementById('detail-title').textContent=`${truck.driver} - ${truck.number}`;
+  document.getElementById('detail-subtitle').textContent=`${truck.id} · ${truck.unit} · ${truck.route}`;
+
+  wrap.innerHTML=`
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-body">
+        <div style="display:flex;gap:20px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">
+          <div>
+            <div style="font-size:28px;font-weight:900;color:var(--text-1)">${truck.driver}</div>
+            <div style="font-size:13px;color:var(--text-3);margin-top:4px"><span class="truck-number">${truck.number}</span> · ${truck.id} · ${truck.unit}</div>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${statusBadge(truck.status)}<span style="font-size:12px;color:var(--text-3)">Rute ${truck.route}</span></div>
+          </div>
+          <button class="btn" style="background:var(--bg-card2);border:1px solid var(--border);color:var(--text-2)" onclick="goBackToMonitoring()">← Kembali ke Monitoring</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Visualisasi Tangki</div>
+      <div class="card"><div class="card-body">${truckTankHTML(truck)}</div></div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Ringkasan Armada</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+        <div class="info-cell"><div class="info-cell-label">Kompartemen</div><div class="info-cell-val" style="color:var(--blue)">${truck.compartments.length}</div></div>
+        <div class="info-cell"><div class="info-cell-label">Total Alert</div><div class="info-cell-val" style="color:var(--danger)">${alerts.length}</div></div>
+        <div class="info-cell"><div class="info-cell-label">Volume Hilang</div><div class="info-cell-val" style="color:var(--accent)">${totalVol.toFixed(1)} L</div></div>
+        <div class="info-cell"><div class="info-cell-label">Update Terakhir</div><div class="info-cell-val" style="font-size:12px;color:var(--text-2)">${relTime(truck.lastTime)}</div></div>
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Grafik PSI Per Kompartemen</div>
+      ${truck.compartments.map(c=>{
+        const fuel=AppState.FUEL_TYPES[c.type];
+        const pct=(c.current/c.capacity*100).toFixed(1);
+        const minPsi=Math.min(...c.psiReadings.map(r=>r.psi)).toFixed(2);
+        const maxPsi=Math.max(...c.psiReadings.map(r=>r.psi)).toFixed(2);
+        const avgPsi=(c.psiReadings.reduce((sum,r)=>sum+r.psi,0)/c.psiReadings.length).toFixed(2);
+        const volPct=parseFloat(pct);
+        const statusText=c.psi>=20?'Normal':c.psi>=10?'Waspada':'Kritis';
+        const statusColor=c.psi>=20?'var(--success)':c.psi>=10?'var(--warning)':'var(--danger)';
+        return `<div class="comp-detail-card">
+          <div class="comp-detail-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span style="width:14px;height:14px;border-radius:3px;background:${fuel?.color};display:inline-block"></span>
+              <span style="font-size:15px;font-weight:800;color:var(--text-1)">${fuel?.name || c.type}</span>
+              <span class="fuel-badge fuel-${c.type}">${c.id}</span>
+            </div>
+            <div style="text-align:right">
+              <span class="${psiCls(c.psi)}" style="font-size:20px;font-weight:900">${c.psi.toFixed(2)} PSI</span>
+            </div>
+          </div>
+          <div class="comp-chart-wrap"><canvas id="dc-${c.id.replace(/-/g,'_')}"></canvas></div>
+          <div class="info-grid">
+            <div class="info-cell"><div class="info-cell-label">Volume Saat Ini</div><div class="info-cell-val" style="color:${fuel?.color}">${c.current.toLocaleString()} L</div></div>
+            <div class="info-cell"><div class="info-cell-label">Kapasitas</div><div class="info-cell-val" style="color:var(--text-2)">${c.capacity.toLocaleString()} L</div></div>
+            <div class="info-cell"><div class="info-cell-label">Terisi</div><div class="info-cell-val" style="color:${volPct>60?'var(--success)':volPct>30?'var(--warning)':'var(--danger)'}">${pct}%</div></div>
+            <div class="info-cell"><div class="info-cell-label">PSI Min</div><div class="info-cell-val" style="color:var(--danger)">${minPsi}</div></div>
+            <div class="info-cell"><div class="info-cell-label">PSI Rata-rata</div><div class="info-cell-val" style="color:var(--blue)">${avgPsi}</div></div>
+            <div class="info-cell"><div class="info-cell-label">PSI Max</div><div class="info-cell-val" style="color:var(--success)">${maxPsi}</div></div>
+            <div class="info-cell"><div class="info-cell-label">Faktor Kalibrasi</div><div class="info-cell-val" style="color:var(--purple)">${c.calibFactor.toFixed(3)}</div></div>
+            <div class="info-cell"><div class="info-cell-label">Data Poin</div><div class="info-cell-val" style="color:var(--text-2)">${c.psiReadings.length}</div></div>
+            <div class="info-cell"><div class="info-cell-label">Status PSI</div><div class="info-cell-val" style="font-size:13px;color:${statusColor}">${statusText}</div></div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Riwayat Alert Armada Ini</div>
+      <div class="card">
+        <div class="card-body">
+          ${alerts.length ? alerts.map(a=>`
+            <div class="alert-hist-item">
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:700;color:var(--text-1)">${fuelBadge(a.fuelType)} Drop ${a.psiDrop.toFixed(2)} PSI</div>
+                <div style="font-size:12px;color:var(--text-3);margin-top:2px">${a.desc}</div>
+                <div style="font-size:11px;color:var(--text-4);margin-top:3px">${new Date(a.time).toLocaleString('id-ID')}</div>
+              </div>
+              <div style="text-align:right;flex-shrink:0">
+                <div style="font-size:16px;font-weight:900;color:var(--danger)">~${a.volume}L</div>
+                ${alertStatusBadge(a.status)}
+              </div>
+            </div>`).join('') : '<p style="color:var(--text-3);font-size:13px">Tidak ada riwayat alert untuk armada ini.</p>'}
+        </div>
+      </div>
+    </div>
+  `;
+
+  destroyCharts();
+  requestAnimationFrame(()=>{
+    truck.compartments.forEach(c=>{
+      const canvas=document.getElementById(`dc-${c.id.replace(/-/g,'_')}`);
+      if(!canvas) return;
+      const fuel=AppState.FUEL_TYPES[c.type];
+      const opts=chartOpts();
+      opts.plugins.legend={display:false};
+      opts.scales.y.title={display:true,text:'PSI',color:'#94a3b8',font:{size:10}};
+      opts.plugins.tooltip.callbacks={label:ctx=>`${ctx.parsed.y.toFixed(2)} PSI`};
+      detailCharts[c.id]=new Chart(canvas.getContext('2d'),{
+        type:'line',
+        data:{
+          labels:c.psiReadings.map((reading,index)=>formatReadingLabel(reading,index)),
+          datasets:[
+            {label:'PSI',data:c.psiReadings.map(r=>r.psi),borderColor:fuel?.color || '#888',backgroundColor:(fuel?.color || '#888')+'22',borderWidth:2.5,tension:.4,pointRadius:2,fill:true},
+            {label:'Ambang',data:c.psiReadings.map(()=>20),borderColor:'rgba(239,68,68,.6)',borderWidth:1.5,borderDash:[6,4],pointRadius:0,fill:false}
+          ]
+        },
+        options:opts
+      });
+    });
+  });
+}
+
+restoreAppState();
+detailTruckId=getTruckIdFromQuery();
+AppState.subscribe(renderTruckDetail);
+AppState.subscribe(persistAppState);
+renderTruckDetail();
+persistAppState();
+setInterval(()=>AppState.simulate(),5000);
+</script>
+</body>
+</html>

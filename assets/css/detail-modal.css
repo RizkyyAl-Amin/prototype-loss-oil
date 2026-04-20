@@ -1,0 +1,23 @@
+/* ===== TRUCK DETAIL MODAL ===== */
+.detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2000;display:flex;align-items:flex-start;justify-content:flex-end;backdrop-filter:blur(6px);animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.detail-panel{width:min(780px,95vw);height:100vh;background:var(--bg-card);border-left:1px solid var(--border2);overflow-y:auto;display:flex;flex-direction:column;animation:slideIn .25s ease}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.detail-header{padding:20px 24px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg-card);z-index:10;display:flex;align-items:center;gap:14px;backdrop-filter:blur(20px)}
+.detail-close{margin-left:auto;background:rgba(255,255,255,.08);border:1px solid var(--border);color:var(--text-2);width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:.2s;flex-shrink:0}
+.detail-close:hover{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.4);color:var(--danger)}
+.detail-body{padding:20px 24px;flex:1}
+.detail-section{margin-bottom:24px}
+.detail-section-title{font-size:12px;font-weight:800;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.detail-section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.comp-detail-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-bottom:14px}
+.comp-detail-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.comp-chart-wrap{height:140px;position:relative;margin:10px 0}
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.info-cell{background:rgba(255,255,255,.04);border-radius:6px;padding:10px;text-align:center}
+[data-theme="light"] .info-cell{background:rgba(0,0,0,.05)}
+.info-cell-label{font-size:10px;font-weight:700;color:var(--text-4);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.info-cell-val{font-size:16px;font-weight:900;color:var(--text-1)}
+.alert-hist-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+[data-theme="light"] .alert-hist-item{border-bottom-color:rgba(0,0,0,.06)}
+.alert-hist-item:last-child{border-bottom:none}

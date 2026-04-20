@@ -3,6 +3,7 @@
 
 Dashboard monitoring deteksi kecurangan sopir truk BBM Pertamina berbasis sensor IoT.
 
+---
 
 ### 📋 Fitur
 - **Dashboard Utama** – Statistik real-time, grafik PSI semua armada, alert terbaru
